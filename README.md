@@ -60,6 +60,55 @@ orientation. Where both choices have complete source normals, it favors the
 higher mean signed alignment between the placed triangle normals and the six
 corner directions. On ties, it favors the better minimum triangle quality
 (normalized area over squared edge lengths). With incomplete normals, the
-diagonal stays at its legacy choice. This is a local selection pass. Outline
-validation, cap triangulation, source-frame calculation, and export belong to
-the caller, including detection of intersecting profiles or sweep surfaces.
+diagonal stays at its legacy choice. This is a local selection pass. For the side-only API, outline validation and cap triangulation belong to the
+caller. Source-frame calculation and export also belong to the caller.
+
+## Solid lofts with holes and islands
+
+Use `loft_solid` to build a `manifold3d.Manifold` from layers containing several
+closed contours. Each layer maps stable contour keys to local XY vertices.
+The order of keys in the mappings may vary. The placement matrix stores
+three XYZ columns `U`, `V`, and `origin` and places each point at
+`origin + x * U + y * V`.
+
+```python
+from pythonopenscad_lofter import LoftLayer, loft_solid
+
+contours = {
+    "shell": [(0, 0), (10, 0), (10, 10), (0, 10)],
+    "hole": [(2, 2), (8, 2), (8, 8), (2, 8)],
+    "island": [(4, 4), (6, 4), (6, 6), (4, 6)],
+}
+solid = loft_solid([
+    LoftLayer(contours, [[1, 0, 0], [0, 1, 0], [0, 0, z]])
+    for z in (0, 3)
+])
+```
+
+Contours must be simple and must be strictly nested or disjoint in every
+layer. Keep each key's immediate parent and winding fixed across layers. Either
+winding works for any contour. Depth determines whether a contour adds or cuts
+material. Each even-depth contour is lofted as a solid and each of its immediate
+holes is lofted as a cutter. Lofter subtracts those cutters before uniting the
+resulting solids, including the islands. An optional `LoftLayer.boundaries`
+mapping supplies the feature-to-index mappings from `loft_rings`, keyed by
+contour.
+
+Open sweeps cap both ends of each operand. For a closed rotational sweep,
+set `loop=True` and omit a duplicate closing layer. Choose layer order or
+`reverse=True` so the loft encloses positive volume. For example, a positive
+rotation with local `(radius, height)` uses `reverse=True`. The layers must
+describe an embedded sweep with no intersections between its placed strips,
+including between contours. Nesting validation checks the supplied planar
+sections. It cannot establish that sparsely sampled layers will stay disjoint
+between sections.
+
+The solid normal callback takes an additional first argument for the contour
+key, as in `corner_normals(key, layers, edge, corners)`. Supply directions
+pointing outward from each individual operand, including the hole volumes.
+Manifold reverses cutter-wall normals toward the void as part of subtraction.
+With a callback, `solid.to_mesh64()` exposes world-frame normals in
+`vert_properties[:, 3:6]` for runs where `has_normals(run)` is true. Read these
+directions through the property indices in `tri_verts`. The returned normals
+already include the effect of subtraction. Caps use geometric normals and
+keep separate property vertices at sharp wall-to-cap joins.
