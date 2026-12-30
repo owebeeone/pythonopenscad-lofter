@@ -1,0 +1,17 @@
+[project]
+name = "pythonopenscad-lofter"
+branch = "main"
+remote = "origin"
+tag_prefix = "v"
+github_repo = "owebeeone/pythonopenscad-lofter"
+
+[python]
+manifest = "pyproject.toml"
+version = "static"
+
+[release]
+checks = [
+  ["uv", "run", "--isolated", "--no-project", "--with", ".[test]", "--python", "3.10", "python", "-m", "pytest", "-q"],
+  ["uv", "build", "--out-dir", "dist"],
+]
+github_notes = "Python OpenSCAD Lofter {tag} stitches profile rings and builds capped or closed solid lofts with holes, islands, feature matching and per-corner normals. This GitHub source release is for bundling in Python OpenSCAD."

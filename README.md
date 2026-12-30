@@ -1,5 +1,9 @@
 # Python OpenSCAD Lofter
 
+For modeling, follow the [Python OpenSCAD sweep guide](https://github.com/owebeeone/pythonopenscad#extrude-an-analytic-path).
+Python OpenSCAD calls Lofter internally. The examples here use the low-level
+API from this source checkout.
+
 `loft_rings` stitches closed profile rings into indexed side triangles. It ports
 the constrained and unconstrained ring tessellation from AnchorSCAD Core
 (`path_mesh.py` at `7c5f97a`), along with its scaled-copy matching shortcut from
@@ -47,6 +51,23 @@ Optionally supply a pure callback `corner_normals(layers, edge, corners)`:
   toward the intended side. A corner entry of `None` means its normal is unknown.
   Returning `None` marks all three corners unknown.
 
+For a square column, each wall has a constant outward normal. The shared
+corner gets a different direction on each side of the crease.
+
+```python
+from pythonopenscad_lofter import loft_rings
+
+def wall(layers, edge, corners):
+    _, start = edge
+    outward = [(0, -1, 0), (1, 0, 0), (0, 1, 0), (-1, 0, 0)]
+    return [outward[start]] * 3
+
+square = [(0, 0), (1, 0), (1, 1), (0, 1)]
+rings = [[(x, y, z) for x, y in square] for z in (0, 1)]
+mesh = loft_rings(rings, corner_normals=wall)
+assert mesh.corner_normals.shape == (8, 3, 3)
+```
+
 Normals can differ at the same geometric vertex because the callback receives
 each face's edge and strip. Lofter normalizes supplied directions and returns
 them as `mesh.corner_normals` with shape `(face_count, 3, 3)`. Missing corner
@@ -83,6 +104,7 @@ solid = loft_solid([
     LoftLayer(contours, [[1, 0, 0], [0, 1, 0], [0, 0, z]])
     for z in (0, 3)
 ])
+assert abs(solid.volume() - (100 - 36 + 4) * 3) < 1e-9
 ```
 
 Contours must be simple and must be strictly nested or disjoint in every
