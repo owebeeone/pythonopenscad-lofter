@@ -1,6 +1,6 @@
 # Python OpenSCAD Lofter
 
-For modeling, follow the [Python OpenSCAD sweep guide](https://github.com/owebeeone/pythonopenscad#extrude-an-analytic-path).
+For modeling, follow the [Python OpenSCAD sweep guide](https://owebeeone.github.io/pythonopenscad/guides/curves/#extrude-an-analytic-path).
 Python OpenSCAD calls Lofter internally. The examples here use the low-level
 API from this source checkout.
 
