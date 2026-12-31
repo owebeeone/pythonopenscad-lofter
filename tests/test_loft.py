@@ -178,3 +178,38 @@ def test_planar_patch_uses_triangle_quality_when_normal_alignment_ties():
     mesh = loft_rings([lower, upper], match_rings=[outline] * 2, corner_normals=source)
     assert {(0, 5), (5, 0)} <= edges(mesh.faces)
     assert (1, 4) not in edges(mesh.faces)
+
+
+@pytest.mark.parametrize("loop", [False, True])
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("missing", [0, .1, 1])
+def test_batched_strips_match_the_general_route(monkeypatch, loop, reverse, missing):
+    rng = np.random.default_rng(3)
+    size, count = 11, 4
+    rings = []
+    for layer in range(count):
+        flat = ring(size, .2 * layer) * rng.uniform(.8, 1.2, (size, 1))
+        angle = 2 * np.pi * layer / count
+        across = np.array([np.cos(angle), 0, np.sin(angle)]) if loop else np.array([1., 0, 0])
+        center = 5 * across if loop else np.array([0, 0, layer])
+        rings.append(center + flat[:, :1] * across + flat[:, 1:] * [0, 1, 0])
+    shifts = [0, 3, 10, 5]
+    rings = [np.roll(points, shift, axis=0) for points, shift in zip(rings, shifts)]
+    pins = [{i: (i + shift) % size for i in range(size)} for shift in shifts]
+    normals = rng.normal(size=(count, size, 3))
+    absent = rng.random((count, size)) < missing
+
+    def source(layers, edge, corners):
+        return [None if absent[corner] else normals[corner] for corner in corners]
+
+    def build(corner_normals):
+        return loft_rings(rings, boundaries=pins, loop=loop, reverse=reverse, corner_normals=corner_normals)
+
+    batched, plain = build(source), build(None)
+    monkeypatch.setattr("pythonopenscad_lofter._loft._quad_strip", lambda *args: None)
+    general = build(source)
+    np.testing.assert_array_equal(batched.faces, general.faces)
+    np.testing.assert_allclose(batched.corner_normals, general.corner_normals, rtol=0, atol=1e-15)
+    np.testing.assert_array_equal(plain.faces, build(None).faces)
+    if missing < 1:
+        assert not np.array_equal(batched.faces, plain.faces)  # Some diagonals changed.
