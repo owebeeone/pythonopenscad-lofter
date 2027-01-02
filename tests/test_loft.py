@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import pytest
 
@@ -213,3 +214,18 @@ def test_batched_strips_match_the_general_route(monkeypatch, loop, reverse, miss
     np.testing.assert_array_equal(plain.faces, build(None).faces)
     if missing < 1:
         assert not np.array_equal(batched.faces, plain.faces)  # Some diagonals changed.
+
+
+def test_source_normals_become_unit_vectors_at_any_size_and_must_be_usable():
+    square = np.array([[0., 0.], [4., 0.], [4., 4.], [0., 4.]])
+    rings = [np.column_stack((square, np.full(4, z))) for z in (0., 5.)]
+
+    def mesh(vector):
+        return loft_rings(rings, corner_normals=lambda *_: [vector] * 3)
+
+    for size in (1e-300, 1., 1e300):
+        for vector in ((3 * size, 0., 4 * size), np.array([3 * size, 0., 4 * size])):
+            np.testing.assert_allclose(mesh(vector).corner_normals, np.broadcast_to([.6, 0., .8], (8, 3, 3)))
+    for vector in ((0., 0., 0.), (1., math.nan, 0.), (math.inf, 0., 0.), (1., 0.), [[1., 0., 0.]]):
+        with pytest.raises(ValueError, match="finite nonzero 3D vectors"):
+            mesh(vector)
